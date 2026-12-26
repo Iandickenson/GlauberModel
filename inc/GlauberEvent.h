@@ -1,6 +1,6 @@
 
-#ifndef GLAUBEREVENT_H
-#define GLAUBEREVENT_H
+#ifndef GLAUBEREVENT_HH
+#define GLAUBEREVENT_HH
 
 class TRandom3;
 class TF1;
@@ -45,6 +45,25 @@ class GlauberEvent : public TObject{
         TH1D *g_Npart;
 
         TTree *gTree;
+        
+        //Multiplicity quantities
+        TH1D *g_MultiplicityHist;
+
+        double_t gMu;
+        double_t gK;
+
+        TF1 *gNegativeBinomial;
+
+            // Auxilliary variables
+        double_t gBinContent;
+        double_t gMaxNcoll;
+        double_t thisMultiplicity;
+        Int_t gMultCollisions;
+        double_t gNormFactor;
+        Int_t gStartBin;
+        Bool_t gMultIsNormalized;
+        Bool_t gDataIsNormalized;
+
 
         Bool_t makehists;
         Bool_t maketrees;
@@ -54,18 +73,38 @@ class GlauberEvent : public TObject{
         GlauberEvent(const int A, double_t a, double_t NN_crossSection, Option_t *option);
         ~GlauberEvent();
 
+        //Glauber 
         void DrawCollision();
         void CollisionReset();
         void Collide();
         void FillNucleus(std::vector<double_t> &nucleusX, std::vector<double_t> &nucleusY, Option_t *optionb);
 
+        //Multiplicity
+        void GenerateMultiplicity();
+        void GenerateMultiplicity(double_t k, double_t mu);
+        void GenerateMultiplicity(double_t k, double_t mu, double_t x);
+        void RebinMultiplicity(Int_t binWidth);
+        void SetNegativeBinomialParameters(double_t mu, double_t k);
+        void Normalize();
+        void Normalize(Int_t startBin);
+        void Normalize(TH1D *dataHist);
+
+        //Fitting
+        double_t ChiSquared(TH1D *dataHist);
+        double_t ChiSquared(TH1D *dataHist, Int_t binWidth);
+
+        //Set functions
+        void SetStartBin(Int_t startbin);
+
+        //Get functions
         double_t GetNucleonDistance(int nucAiterator, int nucBiterator, vector<double_t> &xNucleusA, vector<double_t> &xNucleusB, vector<double_t> &yNucleusA, vector<double_t> &yNucleusB);
         double_t GetImpactParameter();
         Int_t GetNcollisions();
         Int_t GetNparticipants();
         TH1D* GetbHist(){return g_bHist;};
         TH1D* GetNpartHist(){return g_Npart;};
-        TH1D* GetNcollHist(){return g_bHist;};
+        TH1D* GetNcollHist(){return g_Ncoll;};
+        TH1D* GetMultiplicityHist(){return g_MultiplicityHist;};
         TTree* GetTree(){return gTree;};
         Int_t GetNnucleons(){return g_nNucleons;};
         double_t GetNNcrossSection(){return gNN_crossSection;};

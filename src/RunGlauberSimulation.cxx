@@ -36,5 +36,6 @@ void RunGlauberSimulation(int N, const int A, double_t a, double_t NN_crossSecti
         GlauberTree = (TTree*)g->GetTree();
     }
     f->Write();
+    f->Delete("gMultiplicityHist;1");
     f->Close();
 }

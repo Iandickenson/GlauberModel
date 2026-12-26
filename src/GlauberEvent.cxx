@@ -74,13 +74,19 @@ GlauberEvent::GlauberEvent(const int A, double_t a, double_t NN_crossSection, Op
 
     gImpactParameterPDF = new TF1("gImpactParameterPDF", "2*TMath::Pi()*x", 0, 18);
 
+    gNegativeBinomial = new TF1("NBD", "(TMath::Gamma(x + [0]) / (TMath::Gamma(x + 1)*TMath::Gamma([0]))) * ((TMath::Power([1]/[0], x))/(TMath::Power(([1]/[0]) + 1, x + [0])))", 0, 10);
+    gNegativeBinomial->SetParameter(0, gK);
+    gNegativeBinomial->SetParameter(1, gMu); 
+    gNegativeBinomial->SetNpx(500);
+
     // Variables to be modified by other functions (i.e. )
     gParticipants = 0;
     gCollisions = 0;
     gImpactParameter = 0;
     gIsParticipant = false;
     gIsCollision = false;
-
+    gStartBin = 1;
+       
     // Option to write histograms 
     TString opt = option;
     opt.ToLower();
@@ -109,7 +115,10 @@ GlauberEvent::GlauberEvent(const int A, double_t a, double_t NN_crossSection, Op
         g_Npart->SetTitle("Number of Participants");
         g_Npart->GetXaxis()->SetTitle("Npart");
         g_Npart->GetYaxis()->SetTitle("Counts");
-    }
+
+        g_MultiplicityHist = new TH1D("gMultiplicityHist", "Multiplicity Distribution", 1500, 0, 1500);}   
+        g_MultiplicityHist->GetXaxis()->SetTitle("Multiplicity");
+        g_MultiplicityHist->GetYaxis()->SetTitle("Counts");
     if(maketrees){
         gTree = new TTree("gTree", "Glauber Tree");
         gTree->Branch("b", &gImpactParameter, "b/D");
@@ -264,18 +273,173 @@ void GlauberEvent::FillNucleus(vector<double_t> &nucleusX, vector<double_t> &nuc
         }
         nucleusY[nucIterator] = gNucleons_r[nucIterator]*sin(g_theta[nucIterator])*sin(g_phi[nucIterator]);
     }
-}
-/*
-TH1D* GetbHist(){
-    return g_bHist;
-}
-TH1D* GetNpartHist(){
-    return g_Npart;
-}
-TH1D* GetNcollHist(){
-    return g_Ncoll;
-}*/
 
+}
+
+void GlauberEvent::GenerateMultiplicity(){
+    gMaxNcoll = g_Ncoll->GetNbinsX();
+    for(int ncollIterator = 1; ncollIterator < gMaxNcoll; ncollIterator++){
+        // Remember that the histogram bins are offset by 1 so bin 1 corresponds
+        // to a value of 0 collisions not 1 collision
+        gMultCollisions = ncollIterator - 1;
+        gBinContent = g_Ncoll->GetBinContent(ncollIterator);
+        for(int binIterator = 0; binIterator < gBinContent; binIterator++){
+            thisMultiplicity = 0;
+            for(int collisionIterator = 0; collisionIterator < gMultCollisions; collisionIterator++){
+                thisMultiplicity += gNegativeBinomial->GetRandom();
+            }
+            g_MultiplicityHist->Fill(thisMultiplicity);
+        }
+    }
+    // Sumw2 the multiplicity histogram only if it hasn't been done yet
+    if ( ((TArrayD *)g_MultiplicityHist->GetSumw2())->GetSize() == 0){
+    g_MultiplicityHist->Sumw2();
+    }
+}
+void GlauberEvent::GenerateMultiplicity(double_t k, double_t mu){
+    SetNegativeBinomialParameters(k, mu);
+    GenerateMultiplicity();
+}
+// THIS IS THE PREFERRED METHOD OF SIMULATING PARTICLE PRODUCTION
+// IT REQUIRES YOU TO WRITE THE GLAUBER MODEL AS A TREE AND USES THREE PARAMETERS
+// 1: k, the NBD width parameter 2: mu, the average multiplicity 3: x, the hardness parameter
+void GlauberEvent::GenerateMultiplicity(double_t k, double_t mu, double_t x){
+    if(gTree == NULL){
+        cout <<"ERROR: GlauberEvent::GenerateMultiplicityTree - gTree was not created" <<endl;
+        exit(EXIT_FAILURE);
+    }
+    SetNegativeBinomialParameters(k, mu);
+    double_t Na;
+    Int_t ncoll;
+    Int_t npart; 
+    gTree->SetBranchAddress("Participants", &npart);
+    gTree->SetBranchAddress("Collisions", &ncoll);
+    
+    //Set Branch adresses
+    for(int eventIterator = 0; eventIterator < gTree->GetEntries(); eventIterator++){
+        thisMultiplicity = 0;
+        gTree->GetEntry(eventIterator);
+        Na = (x*ncoll) + ((1-x)*npart);
+        //Na = ncoll;
+        for(int multIterator = 0; multIterator < Na; multIterator++){
+            thisMultiplicity += gNegativeBinomial->GetRandom();
+        }
+        // fill multiplicity hist with Na
+        g_MultiplicityHist->Fill(thisMultiplicity);
+    }
+    if ( ((TArrayD *)g_MultiplicityHist->GetSumw2())->GetSize() == 0){
+    g_MultiplicityHist->Sumw2();
+    }
+}
+void GlauberEvent::RebinMultiplicity(Int_t binWidth){
+    g_MultiplicityHist->Rebin(binWidth);
+}
+void GlauberEvent::SetNegativeBinomialParameters(double_t k, double_t mu)
+{
+    gK = k;
+    gMu = mu;
+    gNegativeBinomial->SetParameter(0, gK);
+    gNegativeBinomial->SetParameter(1, gMu);
+}
+
+//Normalizing the multiplicity hist starting from the first bin
+void GlauberEvent::Normalize(){
+    gNormFactor = 1./g_MultiplicityHist->Integral(gStartBin, g_MultiplicityHist->GetNbinsX());
+    g_MultiplicityHist->Scale(gNormFactor);
+    gMultIsNormalized = true;
+}
+
+void GlauberEvent::Normalize(Int_t startBin){
+    gStartBin = startBin;
+    Normalize();
+}
+
+void GlauberEvent::Normalize(TH1D *dataHist){
+    gNormFactor = 1./dataHist->Integral(gStartBin, dataHist->GetNbinsX());
+    dataHist->Scale(gNormFactor);
+    gDataIsNormalized = true;
+}
+
+double_t GlauberEvent::ChiSquared(TH1D *dataHist){
+    double_t sumCS, num, denom;
+    Int_t range = g_MultiplicityHist->GetNbinsX();
+
+    if(g_MultiplicityHist == NULL){GenerateMultiplicity();} // Make sure the multiplicity histogram has been made
+    // Sumw2 dataHist only if it hasn't been already
+    if ( ((TArrayD *)dataHist->GetSumw2())->GetSize() == 0){
+    dataHist->Sumw2();
+    }
+    Normalize(); //Normalizes Glauber multiplicity
+    
+    Normalize(dataHist);
+    
+    if(range < dataHist->GetNbinsX()){range = dataHist->GetNbinsX();}
+    for(int i = gStartBin; i < range+1; i++){
+        denom = dataHist->GetBinContent(i) + g_MultiplicityHist->GetBinContent(i);
+        if(denom==0){continue;}
+        num = dataHist->GetBinContent(i) - g_MultiplicityHist->GetBinContent(i);
+
+        sumCS += pow(num, 2)/denom;
+    }
+
+    return sumCS;
+}
+double_t GlauberEvent::ChiSquared(TH1D *dataHist, Int_t binWidth){
+    double_t sumCS, num, denom;
+    if(g_MultiplicityHist == NULL){GenerateMultiplicity();}
+    
+    // Making sure not to rebin the data multiple times
+    if(dataHist->GetBinCenter(2)-dataHist->GetBinCenter(1) != binWidth){
+        dataHist->Rebin(binWidth/(dataHist->GetBinCenter(2)-dataHist->GetBinCenter(1)));
+    }
+    if(g_MultiplicityHist->GetBinCenter(2)-g_MultiplicityHist->GetBinCenter(1) != binWidth){
+        g_MultiplicityHist->Rebin(binWidth/(g_MultiplicityHist->GetBinCenter(2)-g_MultiplicityHist->GetBinCenter(1)));
+    }
+    // Setting the correct starting bin for the chosen binwidth
+    Int_t range = g_MultiplicityHist->GetNbinsX();
+
+    // Sumw2 dataHist only if it hasn't been already
+    if ( ((TArrayD *)dataHist->GetSumw2())->GetSize() == 0){
+    dataHist->Sumw2();
+    }
+    Normalize(); //Normalizes Glauber multiplicity
+    
+    Normalize(dataHist);
+    
+    //if(range < dataHist->GetNbinsX()){range = dataHist->GetNbinsX();}
+    
+    /*for(int i = gStartBin; i < range+1; i++){
+        denom = (dataHist->GetBinError(i)) + (g_MultiplicityHist->GetBinError(i));
+        if(denom==0){
+            //cout << "denom: " << denom << " i: " << i << " dataHist: " << dataHist->GetBinContent(i) << " g_MultiplicityHist: " << g_MultiplicityHist->GetBinContent(i) << endl;
+            continue;}
+        num = (dataHist->GetBinContent(i)) - (g_MultiplicityHist->GetBinContent(i));
+
+        sumCS += pow(num/denom, 2);
+        cout << "i: " << i << "num: " << num << " denom: " << denom << " CS: " << pow(num/denom,2) << endl;
+    }*/
+   // New method
+    std::vector<double> poles;
+    for (int i = gStartBin/binWidth; i <= range; ++i) {
+        double observed = dataHist->GetBinContent(i);
+        double expected = g_MultiplicityHist->GetBinContent(i);
+        double error = dataHist->GetBinError(i) + g_MultiplicityHist->GetBinError(i);
+        if (error == 0) {
+            poles.push_back(0);
+            continue;
+        } // Avoid division by zero
+        poles.push_back(pow((observed - expected) / error, 1));
+        //cout << "i: " << i << " observed: "  << observed << " expected: " << expected << " error: " << error << " pole: " << poles.back() << endl;
+    }
+    sumCS = accumulate(poles.begin(), poles.end(), 0.0, [](double sum, double val) {
+        return sum + val * val;
+    });
+    return sumCS;
+}
+// Sets starting bin for fitting
+void GlauberEvent::SetStartBin(Int_t startbin){
+    gStartBin = startbin;
+}
 // Returns number of participants in current Glauber event
 Int_t GlauberEvent::GetNparticipants(){
     return gParticipants;

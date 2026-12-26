@@ -6,7 +6,7 @@ read N
 #N=1000000
 A=197
 a=0.535
-sigmaNN=33.1
+sigmaNN=31.1
 echo "File name: "
 read fName
 option=treeshistsprogress
@@ -16,4 +16,4 @@ option=treeshistsprogress
 #Run the Glauber Model With the Above Options
 root -l -b -q ../src/RunGlauberSimulation.cxx\($N\,$A\,$a\,$sigmaNN\,\"$fName\"\,\"$option\"\)
 
-mv $fName ../Simulations
+mv $fName ../simulations
