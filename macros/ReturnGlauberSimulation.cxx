@@ -1,4 +1,4 @@
-#include "../src/GlauberEvent.cxx"
+#include "src/GlauberEvent.cxx"
 #include "TFile.h"
 GlauberEvent* RunGlauberSimulation(int N, const int A, double_t a, double_t NN_crossSection, const char *fName, Option_t *option){
 

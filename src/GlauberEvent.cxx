@@ -1,6 +1,7 @@
 #include <cmath>
 #include <stdio.h>
 #include <iostream>
+#include <numeric>
 #include "TH1D.h"
 #include "TRandom3.h"
 #include "TF1.h"

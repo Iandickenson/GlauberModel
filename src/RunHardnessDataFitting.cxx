@@ -1,4 +1,4 @@
-#include "GlauberEvent.cxx"
+#include "inc/GlauberEvent.h"
 #include "TVectorD.h"
 #include "TFile.h"
 #include "TString.h"
@@ -6,12 +6,15 @@
 #include "TStyle.h"
 #include "TF1.h"
 #include <vector>
+#include "TApplication.h"
 
 //#define _THREEGEV_
 //#define _NINETWOGEV_
 //define _ELEVENFIVEGEVMB_
 #define _ELEVENFIVEGEVYBS_
 //#define _THIRTEENSEVENGEV_
+
+using namespace std;
 
 void RunHardnessDataFitting(int N, const int A, double_t a, double_t NN_crossSection, const char *fName, Option_t *option, Int_t startBin, double kMin, double kMax, double xMin, double xMax, int pointsK, int pointsMu, int pointsX){
     //double pointsK = 10, pointsMu = 20, pointsX = 10;
@@ -133,4 +136,31 @@ void RunHardnessDataFitting(int N, const int A, double_t a, double_t NN_crossSec
     
     optimalParameters.Write("optimalParameters");
     F->Write();
+}
+
+int main(int argc, char* argv[]){
+    if (argc != 15){
+        std::cerr << "Usage: " << argv[0]
+                  << " <N> <A> <a> <NN_crossSection> <filename> <option> <startBin> <kMin> <kMax> <xMin> <xMax> <pointsK> <pointsMu> <pointsX>" << std::endl;
+        return 1;
+    }
+    // Parse args BEFORE TApplication (it modifies argc/argv)
+    int N = std::stoi(argv[1]);
+    int A = std::stoi(argv[2]);
+    double a = std::stod(argv[3]);
+    double NN_crossSection = std::stod(argv[4]);
+    const char* fName = argv[5];
+    const char* option = argv[6];
+    Int_t startBin = std::stoi(argv[7]);
+    double kMin = std::stod(argv[8]);
+    double kMax = std::stod(argv[9]);
+    double xMin = std::stod(argv[10]);
+    double xMax = std::stod(argv[11]);
+    int pointsK = std::stoi(argv[12]);
+    int pointsMu = std::stoi(argv[13]);
+    int pointsX = std::stoi(argv[14]);
+    
+    TApplication app("app", &argc, argv);
+    RunHardnessDataFitting(N, A, a, NN_crossSection, fName, option, startBin, kMin, kMax, xMin, xMax, pointsK, pointsMu, pointsX);
+    return 0;
 }

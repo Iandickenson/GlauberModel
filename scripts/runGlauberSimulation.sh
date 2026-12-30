@@ -14,6 +14,7 @@ option=treeshistsprogress
 
 
 #Run the Glauber Model With the Above Options
-root -l -b -q ../src/RunGlauberSimulation.cxx\($N\,$A\,$a\,$sigmaNN\,\"$fName\"\,\"$option\"\)
+cd "$(dirname "$0")/.."
+./build/run_glauber_simulation $N $A $a $sigmaNN "$fName" "$option"
 
 mv $fName ../simulations

@@ -1,4 +1,4 @@
-#include "../src/GlauberEvent.cxx"
+#include "src/GlauberEvent.cxx"
 
 void WriteHistogramFromTree(TTree *gTree){
     double N = gTree->GetEntries();

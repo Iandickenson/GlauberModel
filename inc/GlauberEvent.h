@@ -2,10 +2,13 @@
 #ifndef GLAUBEREVENT_HH
 #define GLAUBEREVENT_HH
 
-class TRandom3;
-class TF1;
-class TH1D;
-class TTree;
+#include <cmath>
+#include "TRandom3.h"
+#include "TF1.h"
+#include "TH1D.h"
+#include "TTree.h"
+
+using namespace std;
 
 class GlauberEvent : public TObject{
 

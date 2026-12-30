@@ -27,7 +27,26 @@ std::vector<double> CalculatePoles(TH1D* dataHist, TH1D* simHist) {
     return poles;
 }
 
-void StandardizedPole(TH1D* dataHist, TH1D* simHist, int startBin, TVectorD NBDParameters) {
+void Normalize(TH1D* h, int startBin){
+  double normFactor = 1./h->Integral(startBin, h->GetNbinsX());
+  h->Scale(normFactor); 
+}
+
+//void StandardizedPole(TH1D* dataHist, TH1D* simHist, int startBin, TVectorD NBDParameters) {
+void StandardizedPole(TFile* dataFile, TFile* simFile, int startBin=20) {
+
+    TH1D* dataHist = new TH1D();
+    if(dataFile->Get("primaryTrackMultD") == nullptr) {
+      cout << "Enter data hist name: " << endl;
+      string dname;
+      getline(cin, dname);
+      dataHist = (TH1D*)(dataFile->Get(dname.c_str())->Clone());
+    } else {
+      TH1D* dataHist = (TH1D*)(dataFile->Get("primaryTrackMultD")->Clone());
+    }
+    TH1D* simHist = (TH1D*)(simFile->Get("gMultiplicityHist")->Clone());
+    TVectorD NBDParameters = *((TVectorD*)simFile->Get("optimalParameters")->Clone());
+
     if (!dataHist || !simHist) {
         std::cerr << "Invalid histograms provided!" << std::endl;
         return;
@@ -41,6 +60,11 @@ void StandardizedPole(TH1D* dataHist, TH1D* simHist, int startBin, TVectorD NBDP
         return;
     } 
 
+    int binWidth = dataHist->GetBinWidth(1);
+
+    // Normalize
+    Normalize(dataHist, startBin/binWidth);
+    Normalize(simHist, startBin/binWidth);
     // Calculate ChiSquared
     std::vector<double> poles = CalculatePoles(dataHist, simHist);
     int NDF = 0;
@@ -51,7 +75,6 @@ void StandardizedPole(TH1D* dataHist, TH1D* simHist, int startBin, TVectorD NBDP
     }
     NDF -= 2; // Subtracting the number of parameters in the fit
 
-    int binWidth = dataHist->GetBinWidth(1);
 
     double chiSquared = std::accumulate(poles.begin() + (startBin/binWidth) - 1, poles.end(), 0.0, [](double sum, double val) {
         return sum + val * val;

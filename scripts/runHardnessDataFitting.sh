@@ -23,6 +23,8 @@ pointsK=10
 pointsMu=20
 pointsX=10
 
-root -l ../src/RunHardnessDataFitting.cxx\($N\,$A\,$a\,$sigmaNN\,\"$fName\",\"$option\"\,$normStartBin\,$kMin\,$kMax\,$xMin\,$xMax\,$pointsK\,$pointsMu\,$pointsX\)
+#Run the Glauber Model and fit it with the above options
+cd "$(dirname "$0")/.."
+./build/run_hardness_data_fitting $N $A $a $sigmaNN "$fName" "$option" $normStartBin $kMin $kMax $xMin $xMax $pointsK $pointsMu $pointsX
 
 mv $fName ../simulations

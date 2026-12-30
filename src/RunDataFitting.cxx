@@ -1,5 +1,8 @@
-#include "GlauberEvent.cxx"
+#include "inc/GlauberEvent.h"
 #include "TVectorD.h"
+#include <iostream>
+#include <string>
+#include "TApplication.h"
 #include "TFile.h"
 #include "TString.h"
 #include "TGraph2D.h"
@@ -7,10 +10,12 @@
 #include "TFile.h"
 //#define _THREEGEV_
 //#define _SEVENTWOGEV_
-#define _SEVENTWOGEVMINBIAS_
+//define _SEVENTWOGEVMINBIAS_
 //#define _NINETWOGEV_
-//#define _ELEVENFIVEGEV_
+#define _ELEVENFIVEGEV_
 //#define _THIRTEENSEVENGEV_
+
+using namespace std;
 
 // Current process for running this script is to run the bash script 
 // "runDataFitting.cxx" which actually just runs the RunGlauberSimulation
@@ -40,7 +45,7 @@ void RunDataFitting(int N, const int A, double_t a, double_t NN_crossSection, co
     #endif
     #ifdef _ELEVENFIVEGEV_
     TFile *f = new TFile("../data/READYprimaryTrackMultiplicity_mbetof_yellowBeamSync_2024_11_21.root");
-    dataHist = (TH1D*)f->Get("yellowBeamSyncD");   
+    dataHist = (TH1D*)f->Get("mb_etofD");  
     #endif
     #ifdef _THIRTEENSEVENGEV_
     TFile *f = new TFile("../data/PrimaryTrackMult_2025_03_06_Proton_100GeV.root");
@@ -132,3 +137,30 @@ void RunDataFitting(int N, const int A, double_t a, double_t NN_crossSection, co
     optimalParameters.Write("optimalParameters");
     F->Write();
 }
+
+int main(int argc, char* argv[]){
+    if (argc != 14){
+        std::cerr << "Usage: " << argv[0]
+                  << " <N> <A> <a> <NN_crossSection> <filename> <option> <startBin> <pointsK> <pointsMu> <kMin> <kMax> <muMin> <muMax>" << std::endl;
+        return 1;
+    }
+    // Parse args BEFORE TApplication (it modifies argc/argv)
+    int N = std::stoi(argv[1]);
+    int A = std::stoi(argv[2]);
+    double a = std::stod(argv[3]);
+    double NN_crossSection = std::stod(argv[4]);
+    const char* fName = argv[5];
+    const char* option = argv[6];
+    Int_t startBin = std::stoi(argv[7]);
+    int pointsK = std::stoi(argv[8]);
+    int pointsMu = std::stoi(argv[9]);
+    double kMin = std::stod(argv[10]);
+    double kMax = std::stod(argv[11]);
+    double muMin = std::stod(argv[12]);
+    double muMax = std::stod(argv[13]);
+    
+    TApplication app("app", &argc, argv);
+    RunDataFitting(N, A, a, NN_crossSection, fName, option, startBin, pointsK, pointsMu, kMin, kMax, muMin, muMax);
+    return 0;
+}
+

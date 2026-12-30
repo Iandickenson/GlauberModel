@@ -1,5 +1,7 @@
 #include "GlauberEvent.cxx"
 #include "TFile.h"
+using namespace std;
+
 void RunMultiplicity(int N, const int A, double_t a, double_t NN_crossSection, Option_t *option){
 
     GlauberEvent *g = new GlauberEvent(A, a, NN_crossSection, option);
